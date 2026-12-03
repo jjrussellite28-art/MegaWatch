@@ -265,7 +265,7 @@ jobs:
         from pathlib import Path
         token = os.environ.get("TMDB_READ_ACCESS_TOKEN", "").strip()
         if not token:
-            raise SystemExit("Missing repository secret: TMDB_READ_ACCESS_TOKEN")
+            print("No TMDB token: building the test copy without it")
         config = Path(os.environ["RUNNER_TEMP"]) / "megawatch-build-config.json"
         config.write_text(json.dumps({"TMDB_READ_ACCESS_TOKEN": token}), encoding="utf-8")
 
