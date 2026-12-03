@@ -2882,6 +2882,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// for the rest of the session.
   bool _screenDisposed = false;
 
+  bool _rtxUpscaleTestEnabled() {
+    try {
+      if (!Platform.isWindows) return false;
+      final appData = Platform.environment['APPDATA'];
+      if (appData == null) return false;
+      return File('$appData\\megawatch-rtx.txt').existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _createPlayerInstance(AndroidVideoRendererMode rendererMode) {
     final instanceGeneration = ++_playerInstanceGeneration;
     _isReady = false;
@@ -2892,6 +2903,15 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       ),
     );
     _player = player;
+    // TEST ONLY (Windows, NVIDIA RTX): RTX video upscaling through mpv's
+    // d3d11vpp filter. Off unless %APPDATA%\megawatch-rtx.txt exists.
+    final rtxTest = _rtxUpscaleTestEnabled();
+    if (rtxTest) {
+      final native = player.platform;
+      if (native is mk.NativePlayer) {
+        unawaited(native.setProperty('vf', 'd3d11vpp=scale=2:scaling-mode=nvidia'));
+      }
+    }
     _playerCreated = true;
     _videoController = mkv.VideoController(
       player,
@@ -2901,7 +2921,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         // Android concept; its decoder string is null off-Android anyway).
         hwdec: PlatformUtil.isTvOS && _tvosForceSoftwareDecode
             ? 'no'
-            : rendererMode.hardwareDecoder,
+            : (rtxTest ? 'd3d11va' : rendererMode.hardwareDecoder),
       ),
     );
     _installTvosDecodeRemedy(player);
