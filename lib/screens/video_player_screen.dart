@@ -1,3 +1,4 @@
+import '../services/rtx_upscale.dart';
 import '../widgets/playback_startup_view.dart';
 import '../utils/episode_playback_request.dart';
 import '../utils/show_shuffle.dart';
@@ -1749,6 +1750,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     // System volume UI not modified
 
     // Initialize the player asynchronously
+    RtxUpscale.enabled.addListener(_onRtxChanged);
     _playerInitializationFuture = _initializePlayer();
 
     // Init rainbow animation
@@ -2882,15 +2884,24 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// for the rest of the session.
   bool _screenDisposed = false;
 
-  bool _rtxUpscaleTestEnabled() {
-    try {
-      if (!Platform.isWindows) return false;
-      final appData = Platform.environment['APPDATA'];
-      if (appData == null) return false;
-      return File('$appData\\megawatch-rtx.txt').existsSync();
-    } catch (_) {
-      return false;
-    }
+  void _onRtxChanged() {
+    final platform = _playerCreated ? _player.platform : null;
+    if (platform is! mk.NativePlayer) return;
+    final on = RtxUpscale.enabled.value;
+    unawaited(() async {
+      try {
+        if (on) {
+          await platform.setProperty('hwdec', 'd3d11va');
+          await platform.setProperty(
+            'vf',
+            'd3d11vpp=scale=2:scaling-mode=nvidia',
+          );
+        } else {
+          await platform.setProperty('vf', '');
+          await platform.setProperty('hwdec', 'auto-safe');
+        }
+      } catch (_) {}
+    }());
   }
 
   void _createPlayerInstance(AndroidVideoRendererMode rendererMode) {
@@ -2905,7 +2916,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _player = player;
     // TEST ONLY (Windows, NVIDIA RTX): RTX video upscaling through mpv's
     // d3d11vpp filter. Off unless %APPDATA%\megawatch-rtx.txt exists.
-    final rtxTest = _rtxUpscaleTestEnabled();
+    final rtxTest = RtxUpscale.available && RtxUpscale.enabled.value;
     if (rtxTest) {
       final native = player.platform;
       if (native is mk.NativePlayer) {
@@ -11862,6 +11873,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   @override
   void dispose() {
+    RtxUpscale.enabled.removeListener(_onRtxChanged);
     _stremioTvStartupWatch?.dispose();
     _stremioTvStartupSeek.cancel();
     _observeServerWatch();

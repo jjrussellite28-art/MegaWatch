@@ -6,6 +6,7 @@ import 'styled_dock.dart';
 import '../models/gesture_state.dart';
 import '../services/playback_ui_clock.dart';
 import 'netflix_control_button.dart';
+import '../../../services/rtx_upscale.dart';
 
 class Controls extends StatelessWidget {
   final String title;
@@ -699,6 +700,20 @@ class Controls extends StatelessWidget {
                                   onPressed: onShowTracks,
                                   isCompact: true,
                                 ),
+
+                                // RTX upscaling (Windows only)
+                                if (RtxUpscale.available)
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: RtxUpscale.enabled,
+                                    builder: (_, on, __) => NetflixControlButton(
+                                      icon: Icons.auto_awesome_rounded,
+                                      label: on
+                                          ? 'RTX Upscale: On'
+                                          : 'RTX Upscale: Off',
+                                      onPressed: RtxUpscale.toggle,
+                                      isCompact: true,
+                                    ),
+                                  ),
 
                                 // Playlist button
                                 if (hasPlaylist)
